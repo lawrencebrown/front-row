@@ -1,6 +1,7 @@
 {
   "name": "front-row",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "node test/run.js",

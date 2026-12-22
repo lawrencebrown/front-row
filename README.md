@@ -142,3 +142,7 @@ Edit `icons/icon.svg`, then `npm run icons` draws the sizes Chrome needs.
 ## Notes
 
 Chrome requires Picture-in-Picture to be triggered from a user action. The player button is the most reliable way; the keyboard shortcut may depend on having clicked the page first.
+
+## Licence
+
+[MIT](LICENSE). You can use, change and share it, as long as you keep the copyright notice.
