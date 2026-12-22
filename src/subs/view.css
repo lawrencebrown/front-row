@@ -1,0 +1,1443 @@
+/* Colours come from YouTube's own variables, so light and dark themes both work.
+   YouTube renamed them; the older --yt-spec names are the fallback. */
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) {
+  --text: var(--yt-sys-color-baseline--text-primary, var(--yt-spec-text-primary));
+  --text-inverse: var(--yt-sys-color-baseline--text-primary-inverse, var(--yt-spec-text-primary-inverse));
+  --text-muted: var(--yt-sys-color-baseline--text-secondary, var(--yt-spec-text-secondary));
+  --page: var(--yt-sys-color-baseline--base-background, var(--yt-spec-base-background));
+  --raised: var(--yt-sys-color-baseline--menu-background, var(--yt-spec-menu-background));
+  --fill: var(--yt-sys-color-baseline--additive-background, var(--yt-spec-badge-chip-background));
+  --fill-hover: var(--yt-sys-color-baseline--button-chip-background-hover, var(--yt-spec-button-chip-background-hover));
+  --line: var(--yt-sys-color-baseline--outline, var(--yt-spec-10-percent-layer));
+  --link: var(--yt-sys-color-baseline--call-to-action, var(--yt-spec-call-to-action));
+
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 2200px;
+  margin: 0 auto;
+  padding: 0 24px;
+  color: var(--text);
+  font-family: "Roboto", "Arial", sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+html[ytsubs-groups] #ytsubs {
+  padding-bottom: 64px;
+}
+
+html[ytsubs-search] #ytsubs:not(.is-side),
+html[ytsubs-home] #ytsubs {
+  padding-bottom: 64px;
+}
+
+html[ytsubs-watch] ytd-watch-flexy #related > :is(ytd-watch-next-secondary-results-renderer, #related-skeleton),
+html[ytsubs-home] ytd-browse[page-subtype="home"],
+html[ytsubs-search] ytd-search,
+html[ytsubs-groups] ytd-browse[page-subtype="subscriptions"] {
+  display: none !important;
+}
+
+/* The blur behind YouTube's search bar reaches down over its row of topics when it has one,
+   which is hidden here, and would cover our heading. */
+html:is([ytsubs-home], [ytsubs-search], [ytsubs-groups]) #frosted-glass.with-chipbar {
+  height: 56px !important;
+}
+
+/* Still laid out, though unseen: the channel's other tabs stay empty if YouTube finds no
+   width for them when they open. */
+html[ytsubs-channel] ytd-browse[page-subtype="channels"] ytd-two-column-browse-results-renderer > #primary {
+  height: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
+}
+
+/* YouTube lays its pages out side by side; stack ours above them. */
+ytd-page-manager#page-manager:has(> #ytsubs) {
+  flex-direction: column;
+}
+
+ytd-page-manager#page-manager:has(> #ytsubs) > * {
+  flex: none;
+  width: 100%;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) :is(h1, h2, h3, p, ul) {
+  margin: 0;
+  padding: 0;
+  font-weight: inherit;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) button {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) :is(a, button, select, input, textarea):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.ytsubs-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 24px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) h1 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 36px;
+}
+
+.ytsubs-status:not(:empty) {
+  margin-bottom: 12px !important;
+}
+
+.ytsubs-status {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ytsubs-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.ytsubs-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 12px 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.ytsubs-notice p {
+  margin-right: auto !important;
+}
+
+.ytsubs-switch {
+  display: flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--fill);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-switch button {
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-switch button[aria-pressed="true"] {
+  background: var(--page);
+}
+
+/* Groups and actions, which stay in view while you scroll. */
+.ytsubs-bar {
+  position: sticky;
+  z-index: 3;
+  top: var(--ytd-toolbar-height, 56px);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  background: var(--page);
+}
+
+.ytsubs-bar .ytsubs-actions {
+  flex: none;
+}
+
+.ytsubs-rail {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.ytsubs-rail > :first-child {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ytsubs-chips {
+  gap: 8px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-arrow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: none;
+  align-items: center;
+  width: 56px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-arrow.is-back {
+  left: 0;
+  background: linear-gradient(to left, transparent, var(--page) 40%);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-arrow.is-on {
+  right: 0;
+  justify-content: flex-end;
+  background: linear-gradient(to right, transparent, var(--page) 40%);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) :is(.has-back > .is-back, .has-on > .is-on) {
+  display: flex;
+}
+
+.ytsubs-arrow span {
+  width: 8px;
+  height: 8px;
+  margin: 0 8px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+.ytsubs-arrow.is-back span {
+  transform: rotate(-135deg);
+}
+
+.ytsubs-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.ytsubs-line > :is(.ytsubs-switch, .ytsubs-link) {
+  flex: none;
+}
+
+.ytsubs-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The banner is dark in both themes, because it sits on pictures. */
+.ytsubs-hero {
+  --text: #fff;
+  --text-inverse: #0f0f0f;
+  --text-muted: #d0d0d0;
+  --fill: rgb(255 255 255 / 18%);
+  --fill-hover: rgb(255 255 255 / 28%);
+
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: clamp(360px, 27vw, 540px);
+  margin-bottom: 8px;
+  border-radius: 16px;
+  overflow: hidden;
+  color: var(--text);
+  background: #0f0f0f;
+}
+
+.ytsubs-hero.is-group {
+  height: clamp(368px, 22vw, 440px);
+  margin-bottom: 16px;
+}
+
+/* The same picture, blurred, colours the rest of the banner. */
+.ytsubs-hero-glow {
+  position: absolute;
+  inset: -20%;
+  width: 140%;
+  height: 140%;
+  object-fit: cover;
+  filter: blur(60px) saturate(1.4) brightness(0.45);
+}
+
+.ytsubs-hero-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  mask-image: linear-gradient(to right, transparent, #000 32%);
+}
+
+.ytsubs-hero-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ytsubs-hero-text {
+  position: relative;
+  box-sizing: border-box;
+  width: 46%;
+  max-width: 720px;
+  padding: 24px 0 24px 40px;
+}
+
+.ytsubs-hero-label {
+  margin-bottom: 8px !important;
+  color: var(--text-muted);
+  font-weight: 500 !important;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-hero h2 {
+  font-size: clamp(28px, 2.4vw, 44px);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) h2.ytsubs-hero-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.ytsubs-hero-about {
+  margin-top: 4px !important;
+  color: var(--text-muted);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) h3.ytsubs-hero-title {
+  margin-top: 20px;
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.ytsubs-hero-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 10px !important;
+  color: var(--text-muted);
+}
+
+.ytsubs-hero-byline img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-hero-byline a {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.ytsubs-hero-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-hero-actions .ytsubs-button {
+  height: 40px;
+  padding: 0 18px;
+  line-height: 40px;
+}
+
+.ytsubs-play::before {
+  content: "";
+  display: inline-block;
+  margin-right: 8px;
+  border: solid transparent;
+  border-width: 6px 0 6px 10px;
+  border-left-color: currentColor;
+  vertical-align: -1px;
+}
+
+.ytsubs-hero-others {
+  display: flex;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-hero-others button {
+  flex: 0 1 112px;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-hero-others button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  opacity: 1;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-hero-others button[aria-pressed="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.ytsubs-hero-others img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 1000px) {
+  :is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-hero {
+    height: auto;
+  }
+
+  .ytsubs-hero-art {
+    position: relative;
+    width: 100%;
+    height: auto;
+    mask-image: linear-gradient(to top, transparent, #000 30%);
+  }
+
+  .ytsubs-hero-text {
+    width: 100%;
+    margin-top: -32px;
+    padding: 0 20px 24px;
+  }
+
+  .ytsubs-bar,
+  .ytsubs-line:has(.ytsubs-switch) {
+    flex-wrap: wrap;
+  }
+
+  .ytsubs-bar .ytsubs-rail,
+  .ytsubs-line:has(.ytsubs-switch) .ytsubs-rail {
+    flex-basis: 100%;
+  }
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) :is(.ytsubs-chips button, .ytsubs-button) {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--fill);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) :is(.ytsubs-chips button, .ytsubs-button):hover {
+  background: var(--fill-hover);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) :is(.ytsubs-chips button, .ytsubs-button)[aria-pressed="true"] {
+  color: var(--text-inverse);
+  background: var(--text);
+}
+
+.ytsubs-row {
+  padding: 20px 0 12px;
+}
+
+.ytsubs-row header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--text-muted);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) h2 {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-link {
+  margin-left: auto;
+  color: var(--link);
+  font-weight: 500;
+}
+
+.ytsubs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 32px 16px;
+}
+
+.ytsubs-topics {
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-topics button[aria-pressed] {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-topics button[aria-pressed="false"]:hover {
+  background: var(--fill);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-topics button[aria-pressed="true"] {
+  border-color: transparent;
+  color: var(--text-inverse);
+  background: var(--text);
+}
+
+/* Exactly one line: extra cards wrap into zero-height rows and are clipped. */
+.ytsubs-grid.is-row {
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  row-gap: 0;
+  overflow: hidden;
+}
+
+.ytsubs-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ytsubs-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--fill);
+}
+
+.ytsubs-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ytsubs-length {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #fff;
+  background: rgb(0 0 0 / 75%);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.ytsubs-watched {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  background: #f03;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ytsubs-card p,
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-byline {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-byline {
+  display: block;
+  margin-top: 4px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-byline:hover {
+  color: var(--text);
+}
+
+.ytsubs-channels {
+  gap: 4px;
+  padding: 2px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-channels button {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  width: 96px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-channels button:hover,
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-channels button[aria-pressed="true"] {
+  background: var(--fill);
+}
+
+.ytsubs-channels img {
+  box-sizing: border-box;
+  width: 60px;
+  height: 60px;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+/* Posted today. */
+.ytsubs-channels .is-new img {
+  border-color: #f03;
+}
+
+.ytsubs-channels span {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-more {
+  display: block;
+  margin: 32px auto 0;
+}
+
+.ytsubs-empty {
+  color: var(--text-muted);
+}
+
+.ytsubs-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(720px, calc(100vh - 64px));
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  color: inherit;
+  background: var(--raised);
+}
+
+.ytsubs-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.ytsubs-dialog header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: inherit;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-dialog ul {
+  padding: 0 20px 16px;
+  list-style: none;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-dialog .ytsubs-steps {
+  margin: 0;
+  padding: 0 20px 20px;
+  list-style: none;
+  counter-reset: step;
+}
+
+.ytsubs-dialog .ytsubs-steps li {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px 0 12px 40px;
+  position: relative;
+  counter-increment: step;
+}
+
+.ytsubs-steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--fill);
+  font-weight: 500;
+  line-height: 26px;
+  text-align: center;
+}
+
+.ytsubs-steps p {
+  color: var(--text-muted);
+}
+
+.ytsubs-steps p:empty,
+.ytsubs-preview:empty {
+  display: none;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-steps a {
+  color: var(--link);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-button.is-main {
+  color: var(--text-inverse);
+  background: var(--text);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-button:disabled {
+  color: var(--text-muted);
+  background: var(--fill);
+  cursor: default;
+}
+
+.ytsubs-dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--page);
+  font: 13px/18px ui-monospace, Menlo, monospace;
+  resize: vertical;
+}
+
+.ytsubs-preview {
+  display: grid;
+  gap: 4px;
+}
+
+.ytsubs-dialog footer {
+  padding: 0 20px 20px 60px;
+}
+
+.ytsubs-dialog ul li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.ytsubs-dialog ul li > img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+.ytsubs-dialog ul li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ytsubs-dialog form {
+  display: flex;
+  gap: 8px;
+}
+
+.ytsubs-dialog :is(select, input) {
+  box-sizing: border-box;
+  width: 190px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--page);
+  font: inherit;
+}
+
+.ytsubs-try-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+  color: var(--text-muted);
+}
+
+.ytsubs-try {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ytsubs-empty > .ytsubs-button {
+  margin-top: 12px;
+}
+
+.ytsubs-try > div:first-child > img {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--fill);
+}
+
+.ytsubs-try > div:first-child > p {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.ytsubs-try footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) a.ytsubs-button {
+  line-height: 32px;
+}
+
+@media (max-width: 900px) {
+  .ytsubs-try {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-button.is-main:hover:not(:disabled) {
+  background: var(--text);
+  opacity: 0.85;
+}
+
+.ytsubs-finding {
+  margin-right: auto !important;
+}
+
+.ytsubs-home-section {
+  padding: 16px 0 24px;
+  container-type: inline-size;
+}
+
+.ytsubs-home-section > h2 {
+  margin-bottom: 12px !important;
+}
+
+/* Twelve picks, so only column counts that leave no gaps. */
+.ytsubs-grid.is-picks {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (min-width: 660px) {
+  .ytsubs-grid.is-picks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 960px) {
+  .ytsubs-grid.is-picks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 1500px) {
+  .ytsubs-grid.is-picks {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.ytsubs-card.is-seen {
+  opacity: 0.5;
+}
+
+.ytsubs-end {
+  padding: 24px 0 !important;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* Channels you might not need any more. */
+.ytsubs-tidy-top {
+  max-width: 720px;
+  margin: 12px 0 20px;
+  color: var(--text-muted);
+}
+
+.ytsubs-tidy-list {
+  list-style: none;
+}
+
+.ytsubs-tidy {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ytsubs-tidy > :is(img, i) {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--fill);
+}
+
+.ytsubs-tidy p {
+  color: var(--text-muted);
+}
+
+.ytsubs-tidy footer {
+  display: flex;
+  gap: 8px;
+}
+
+.ytsubs-tidy-videos {
+  display: grid;
+  grid-template-columns: repeat(3, 128px);
+  gap: 8px;
+}
+
+.ytsubs-tidy-videos img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--fill);
+}
+
+@media (max-width: 1200px) {
+  .ytsubs-tidy {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+  }
+
+  .ytsubs-tidy-videos {
+    display: none;
+  }
+}
+
+/* Next to a playing video. */
+#ytsubs.is-side {
+  padding: 0 0 24px;
+}
+
+.ytsubs-side-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-side-header select {
+  flex: 1;
+  min-width: 120px;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--fill);
+  font: inherit;
+  font-weight: 500;
+}
+
+.ytsubs-list {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ytsubs-list .ytsubs-card {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  column-gap: 10px;
+}
+
+.ytsubs-list .ytsubs-thumb {
+  grid-row: 1 / -1;
+  align-self: start;
+  margin: 0;
+  border-radius: 8px;
+}
+
+/* The first one is what plays next. */
+.ytsubs-list.has-first .ytsubs-card:first-child {
+  display: block;
+}
+
+.ytsubs-list.has-first .ytsubs-card:first-child .ytsubs-thumb {
+  margin-bottom: 10px;
+  border-radius: 12px;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-list.has-first .ytsubs-card:first-child h3 {
+  font-size: 17px;
+  line-height: 23px;
+}
+
+.ytsubs-side-header h2 {
+  flex: 1;
+}
+
+.ytsubs-chapters {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-chapters button {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-content: center;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 6px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-chapters button:is(:hover, [aria-current]) {
+  background: var(--fill);
+}
+
+.ytsubs-chapters img {
+  grid-row: 1 / 3;
+  width: 120px;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.ytsubs-chapters strong {
+  align-self: end;
+  font-weight: 500;
+}
+
+.ytsubs-chapters span {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ytsubs-chapters [aria-current] span {
+  color: #f03;
+  font-weight: 500;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-transcript input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--page);
+  font: inherit;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-found:not(:empty) {
+  margin-top: 8px;
+  color: var(--text-muted);
+}
+
+/* As tall as the player beside it, so the page itself stays put. */
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-lines {
+  height: clamp(280px, calc(100vh - 260px), 640px);
+  margin: 8px 0 16px;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-lines button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-lines button:is(:hover, [aria-current]) {
+  background: var(--fill);
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-lines button:focus-visible {
+  outline-offset: -2px;
+}
+
+.ytsubs-lines span:first-child {
+  min-width: var(--time-width);
+  color: var(--link);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.ytsubs-lines mark {
+  border-radius: 3px;
+  color: #0f0f0f;
+  background: #ffd84d;
+}
+
+/* Search results. */
+#ytsubs.is-changing .ytsubs-row {
+  opacity: 0.4;
+}
+
+#ytsubs .ytsubs-actions select {
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--fill);
+  font: inherit;
+  font-weight: 500;
+}
+
+.ytsubs-correction {
+  margin-top: 16px !important;
+}
+
+.ytsubs-found-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.ytsubs-channel {
+  display: grid;
+  grid-template-columns: 56px auto;
+  column-gap: 12px;
+  align-content: center;
+  padding: 12px 20px 12px 12px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.ytsubs-channel:hover {
+  background: var(--fill-hover);
+}
+
+.ytsubs-channel img {
+  grid-row: 1 / 3;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+
+.ytsubs-channel strong {
+  align-self: end;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.ytsubs-channel span {
+  color: var(--text-muted);
+}
+
+/* About as tall as the row that replaces it. */
+.ytsubs-empty.is-row {
+  min-height: 220px;
+}
+
+.ytsubs-everywhere {
+  margin-top: 24px !important;
+}
+
+/* A channel's page, as wide as YouTube's heading above it. */
+ytd-two-column-browse-results-renderer:has(> #ytsubs) {
+  flex-wrap: wrap;
+}
+
+ytd-two-column-browse-results-renderer:has(> #ytsubs) > #primary {
+  flex: 0 0 100% !important;
+}
+
+#ytsubs.is-channel {
+  flex: 0 0 100%;
+  min-width: 0;
+  padding: 16px 0 64px;
+}
+
+html:not([ytsubs-channel]) #ytsubs.is-channel {
+  padding-bottom: 0;
+}
+
+#ytsubs.is-channel .ytsubs-line {
+  margin-bottom: 4px;
+}
+
+.ytsubs-page-search {
+  flex: none;
+}
+
+/* YouTube tints the page behind this, so the topics fade out instead of being covered. */
+#ytsubs.is-channel .ytsubs-rail .ytsubs-arrow {
+  background: none;
+}
+
+#ytsubs.is-channel .ytsubs-rail > :first-child {
+  --back: 0px;
+  --on: 0px;
+
+  mask-image: linear-gradient(to right, transparent var(--back), #000 calc(var(--back) * 2), #000 calc(100% - var(--on) * 2), transparent calc(100% - var(--on)));
+}
+
+#ytsubs.is-channel .ytsubs-rail.has-back > :first-child {
+  --back: 32px;
+}
+
+#ytsubs.is-channel .ytsubs-rail.has-on > :first-child {
+  --on: 32px;
+}
+
+/* The topics get a line of their own below the other two. */
+@media (max-width: 1100px) {
+  #ytsubs.is-channel .ytsubs-line {
+    flex-wrap: wrap;
+  }
+
+  #ytsubs.is-channel .ytsubs-line .ytsubs-rail {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  #ytsubs.is-channel .ytsubs-line .ytsubs-switch {
+    margin-left: auto;
+  }
+}
+
+#ytsubs .ytsubs-page-search input {
+  box-sizing: border-box;
+  width: 240px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--text);
+  background: var(--page);
+  font: inherit;
+}
+
+/* Next to the Subscribe button, and shaped like it. */
+#ytsubs-owner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  width: auto;
+  margin: 0 0 0 8px;
+  padding: 0;
+}
+
+#ytsubs-owner:empty {
+  display: none;
+}
+
+#ytsubs-owner form {
+  display: flex;
+  gap: 8px;
+}
+
+#ytsubs-owner :is(select, input) {
+  box-sizing: border-box;
+  max-width: 180px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 20px;
+  color: var(--text);
+  background: var(--fill);
+  font: inherit;
+  font-weight: 500;
+}
+
+#ytsubs-owner select:hover {
+  background: var(--fill-hover);
+}
+
+#ytsubs-owner option {
+  color: var(--text);
+  background: var(--raised);
+}
+
+#ytsubs-owner p {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+#ytsubs-owner form + p {
+  display: none;
+}
+
+/* Under a playing video. */
+#ytsubs-below {
+  padding: 0 0 24px;
+}
+
+.ytsubs-strip {
+  gap: 16px;
+}
+
+.ytsubs-strip .ytsubs-card {
+  flex: none;
+  width: 236px;
+}
+
+.ytsubs-rail:has(> .ytsubs-strip) .ytsubs-arrow {
+  bottom: auto;
+  height: 133px; /* As tall as the pictures. */
+}
+
+:is(#ytsubs, #ytsubs-below, #ytsubs-owner) .ytsubs-comments {
+  width: 100%;
+  height: 40px;
+  margin-top: 16px;
+}
+
+html[ytsubs-no-comments] ytd-watch-flexy ytd-comments#comments,
+html[ytsubs-no-shops] ytd-watch-flexy :is(#shopping-timely-shelf, ytd-merch-shelf-renderer) {
+  display: none !important;
+}
+
+/* When a video ends: ours instead of YouTube's countdown and wall of suggestions. The
+   creator's own end cards stay. */
+html[ytsubs-ending] #movie_player :is(.ytp-autonav-endscreen-countdown-overlay, .ytp-fullscreen-grid, .html5-endscreen) {
+  display: none !important;
+}
+
+.ytsubs-end-screen {
+  position: absolute;
+  z-index: 60;
+  inset: 0 0 56px; /* Clear of the player's controls. */
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 24px;
+  box-sizing: border-box;
+  padding: 24px;
+  overflow: auto;
+  color: #fff;
+  background: rgb(0 0 0 / 85%);
+  font: 14px/20px "Roboto", "Arial", sans-serif;
+  cursor: default;
+}
+
+.ytsubs-end-screen img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.ytsubs-end-next {
+  display: grid;
+  grid-template-columns: minmax(120px, 320px) minmax(0, 480px);
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+
+.ytsubs-end-next h2 {
+  margin: 4px 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+.ytsubs-end-next p {
+  margin: 0 0 16px;
+  color: #ccc;
+}
+
+.ytsubs-end-next span {
+  font-variant-numeric: tabular-nums;
+}
+
+.ytsubs-end-next button {
+  height: 36px;
+  margin-right: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: rgb(255 255 255 / 20%);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ytsubs-end-next button.is-main {
+  color: #0f0f0f;
+  background: #fff;
+}
+
+.ytsubs-end-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 260px));
+  justify-content: center;
+  gap: 16px;
+}
+
+.ytsubs-end-grid a {
+  color: #fff;
+  text-decoration: none;
+}
+
+.ytsubs-end-grid :is(strong, span) {
+  display: block;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ytsubs-end-grid strong {
+  margin-top: 8px;
+}
+
+.ytsubs-end-grid span {
+  color: #ccc;
+  font-size: 13px;
+}
+
+.ytsubs-end-screen :is(a, button):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}

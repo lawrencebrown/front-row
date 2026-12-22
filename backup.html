@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Front Row backup</title>
+    <link rel="icon" href="icons/32.png">
+    <link rel="stylesheet" href="src/backup.css">
+  </head>
+  <body>
+    <main>
+      <h1><img src="icons/48.png" alt=""> Back up Front Row</h1>
+
+      <section>
+        <h2>Save a backup</h2>
+        <p>Puts your groups, the channels in them, topics, "not for me" choices and settings in one file. It doesn't include your subscriptions themselves or anything you've watched.</p>
+        <ul id="now"></ul>
+        <button type="button" id="save">Save a backup</button>
+      </section>
+
+      <section>
+        <h2>Restore</h2>
+        <p>Choose a backup file. You'll see what's in it before anything changes.</p>
+        <input type="file" id="file" accept=".json,application/json" aria-label="Backup file">
+        <div id="found" hidden></div>
+        <p id="status" role="status"></p>
+      </section>
+    </main>
+    <script src="src/subs/backup.js"></script>
+    <script src="src/backup.js"></script>
+  </body>
+</html>

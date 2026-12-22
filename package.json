@@ -1,0 +1,16 @@
+{
+  "name": "front-row",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/run.js",
+    "test:words": "node test/run.js --words-only",
+    "test:full": "node test/run.js --full",
+    "browser": "node test/browser.js",
+    "icons": "node scripts/icons.js",
+    "package": "node scripts/package.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.64.1"
+  }
+}

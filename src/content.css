@@ -1,0 +1,45 @@
+/* Size and hover come from YouTube's own player buttons. */
+.yt-native-pip-button {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+.yt-native-pip-button[aria-pressed="true"] {
+  color: #7dd3fc;
+}
+
+/* Where YouTube shows a button of its own, one is enough. */
+.ytp-right-controls:has(.ytp-pip-button:not([style*="display: none"])) .yt-native-pip-button {
+  display: none !important;
+}
+
+.yt-native-pip-toast {
+  position: fixed;
+  z-index: 2147483647;
+  left: 50%;
+  bottom: 32px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  color: #f7f7f8;
+  background: rgba(30, 30, 34, 0.78);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  backdrop-filter: blur(22px) saturate(1.35);
+  font: 500 13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: 0;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+  pointer-events: none;
+}
+
+.yt-native-pip-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

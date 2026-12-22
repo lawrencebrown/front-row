@@ -1,0 +1,103 @@
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#0f0f0f, #f1f1f1);
+  --muted: light-dark(#606060, #aaa);
+  --page: light-dark(#fff, #0f0f0f);
+  --fill: light-dark(#f2f2f2, #272727);
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--page);
+  font: 15px/22px "Roboto", "Arial", sans-serif;
+}
+
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 32px;
+  font-size: 28px;
+  line-height: 36px;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+section {
+  padding: 24px 0;
+  border-top: 1px solid var(--fill);
+}
+
+p,
+ul {
+  margin: 0 0 14px;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: grid;
+  grid-template-columns: 1fr 80px 80px;
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+li :not(:first-child) {
+  text-align: right;
+}
+
+#now li {
+  grid-template-columns: 1fr 80px;
+}
+
+.head,
+section > p {
+  color: var(--muted);
+}
+
+button,
+::file-selector-button {
+  height: 36px;
+  margin-right: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--text);
+  background: var(--fill);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button.main,
+#save {
+  color: #1b1403;
+  background: #ffc21a;
+}
+
+:is(button, input):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+#found {
+  margin-top: 20px;
+}
+
+#status {
+  margin: 16px 0 0;
+  color: var(--text);
+}
