@@ -244,7 +244,8 @@
       return {
         id: lockup.contentId,
         title: lockup.metadata?.lockupMetadataViewModel?.title?.content || "",
-        details: details.join(" · "),
+        // Other channels in the video ("and SAMMIT") are left out, and views come as a bare "252K".
+        details: details.filter((part) => !/^(and|&) /.test(part)).map((part) => (/^[\d.,]+\s?[a-z]?$/i.test(part) ? `${part} views` : part)).join(" · "),
         length: findAll(lockup.contentImage, "thumbnailBadgeViewModel").find((badge) => /^[\d:]+$/.test(badge.text))?.text,
         progress: findAll(lockup.contentImage, "thumbnailOverlayProgressBarViewModel")[0]?.startPercent || 0,
         start: findAll(lockup.rendererContext, "watchEndpoint")[0]?.startTimeSeconds,
@@ -369,7 +370,7 @@
 
     let failed = 0;
     let next = 0;
-    state.progress = { done: 0, total: queue.length };
+    state.progress = { done: 0, total: queue.length, first: unread === state.channels.length };
     notify();
     await Promise.all(
       Array.from({ length: PARALLEL }, async () => {

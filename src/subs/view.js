@@ -183,6 +183,7 @@
   function replaceIn(place, ...children) {
     const rails = () => [...place.querySelectorAll(".ytsubs-rail")];
     const before = new Map(rails().map((node) => [node.dataset.rail, node.firstChild.scrollLeft]));
+    const pressed = new Map(rails().map((node) => [node.dataset.rail, node.querySelector('[aria-pressed="true"]')?.textContent]));
     const focused = place.contains(document.activeElement) && document.activeElement;
     place.replaceChildren(...children.flat().filter(Boolean));
     if (focused) keepFocus(place, focused);
@@ -190,7 +191,9 @@
       const scroller = node.firstChild;
       scroller.scrollLeft = before.get(node.dataset.rail) || 0;
       const chosen = scroller.querySelector('[aria-pressed="true"]');
-      if (chosen && !before.has(node.dataset.rail)) {
+      // Bring the chosen one into view when it changes, such as after "See all", but leave your own scrolling alone.
+      const moved = chosen && chosen.textContent !== pressed.get(node.dataset.rail);
+      if (moved && (chosen.offsetLeft < scroller.scrollLeft || chosen.offsetLeft + chosen.offsetWidth > scroller.scrollLeft + scroller.clientWidth)) {
         scroller.scrollLeft = chosen.offsetLeft - scroller.clientWidth / 2;
       }
       showArrows(node);
@@ -1326,7 +1329,7 @@
         step("Copy your prompt", el("p", {}, `${copyNote} Nothing is sent anywhere until you paste it.`), copy, copied),
         step(
           "Talk it through",
-          el("p", {}, "Paste it into ", link("Claude", "https://claude.ai/new"), ", ", link("ChatGPT", "https://chatgpt.com/"), ", ", link("Gemini", "https://gemini.google.com/app"), ` or any other assistant. ${talkNote}`)
+          el("p", {}, "Paste it into ", link("Claude", "https://claude.ai/new"), ", ", link("ChatGPT", "https://chatgpt.com/"), ", ", link("Gemini", "https://gemini.google.com/app"), ` or any other assistant, in a new chat. If it turns into an attachment, just send it. ${talkNote}`)
         ),
         step(pasteTitle, input, preview, apply)
       ),
@@ -1574,8 +1577,8 @@
     const tidying = ui.group === TIDY && groups.length > 0;
     const { progress } = state;
     const status = progress?.total
-      ? `${groups.length ? "Updating" : "Sorting your subscriptions"}: ${progress.done} of ${progress.total} channels`
-      : state.problem;
+      ? `${progress.first ? "Reading your channels for the first time" : "Updating"}: ${progress.done} of ${progress.total}`
+      : state.problem || (groups.length ? "" : "Finding your subscriptions…");
 
     const sortButton = () => el("button", { type: "button", className: "ytsubs-button", onclick: sortWithAI }, "Sort with AI");
     const suggestSorting = !progress && groups.length > 0 && !state.layout && !ui.tipClosed && !Data.hasSortedList();

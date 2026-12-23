@@ -56,7 +56,7 @@ const watchedVideo = (contentId, title, startPercent, startTimeSeconds) => ({
   lockupViewModel: {
     contentId,
     contentImage: { thumbnailBadgeViewModel: { text: "10:00" }, thumbnailOverlayProgressBarViewModel: { startPercent } },
-    metadata: { lockupMetadataViewModel: { title: { content: title }, metadata: { metadataParts: [{ text: { content: "Some Channel" } }, { text: { content: "1M views" } }], browseEndpoint: { browseId: "UC0000000000000000000000" } } } },
+    metadata: { lockupMetadataViewModel: { title: { content: title }, metadata: { metadataParts: [{ text: { content: "Some Channel" } }, { text: { content: "and Guest" } }, { text: { content: "252k" } }], browseEndpoint: { browseId: "UC0000000000000000000000" } } } },
     rendererContext: { watchEndpoint: { videoId: contentId, startTimeSeconds } },
   },
 });
@@ -368,6 +368,15 @@ await check("suggests similar channels of different sizes, and hides ones you di
     relatedBroken = false;
     asked = Date.now();
     await page.getByRole("button", { name: "Try again" }).click();
+    // Two channels, no most-watched lists and no searches: a draw can come up nearly empty.
+    const more = page.getByRole("button", { name: "Look for more" });
+    for (let turn = 0; turn < 4; turn++) {
+      await more.waitFor({ timeout: 60_000 });
+      if ((await page.locator(".ytsubs-try").count()) >= 2) break;
+      console.log("      looked again");
+      await more.click();
+    }
+    asked = Date.now(); // The other runs check how long the first ones take.
   }
   const cards = page.locator(".ytsubs-try");
   const ids = () => cards.evaluateAll((list) => list.map((card) => card.dataset.channel));
@@ -515,6 +524,18 @@ await check("sorts with an assistant's answer, remembers it, and undoes it", asy
   assert.deepEqual(await names(), before);
 });
 
+await check("shows which group is open, even at the end of the row", async () => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.locator(".ytsubs-row").last().getByRole("button", { name: "See all" }).click();
+  const seen = await page.locator('.ytsubs-chips [aria-pressed="true"]').evaluate((chip) => {
+    const [a, b] = [chip.getBoundingClientRect(), chip.closest(".ytsubs-rail").getBoundingClientRect()];
+    return a.left >= b.left - 1 && a.right <= b.right + 1;
+  });
+  assert.ok(seen, "the open group is out of sight");
+  await page.locator(".ytsubs-chips button", { hasText: "All" }).click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+});
+
 await check("switches to YouTube's timeline and back", async () => {
   await page.getByRole("button", { name: "Timeline" }).click();
   assert.ok(await page.locator("ytd-browse[page-subtype=subscriptions]").isVisible());
@@ -579,6 +600,7 @@ await check("makes a Home page for today that stays put and comes to an end", as
     ["Half watched", "/watch?v=dQw4w9WgXcQ&t=106s"],
     ["Just started", "/watch?v=9bZkp7q19f0&t=20s"],
   ]);
+  assert.equal(await page.locator(".ytsubs-home-section", { hasText: "Carry on watching" }).locator(".ytsubs-card p").first().textContent(), "252k views");
   const saved = page.locator(".ytsubs-row", { hasText: "Watch Later" }).locator(".ytsubs-card");
   await saved.first().waitFor();
   assert.deepEqual(await saved.locator("h3").allTextContents(), ["Saved for later"]);
@@ -1005,6 +1027,12 @@ await check("leaves a channel to YouTube when there's nothing to show", async ()
   await page.locator('ytd-browse[page-subtype="channels"] ytd-two-column-browse-results-renderer > #primary:visible').waitFor({ timeout: 15_000 });
   await page.locator("#ytsubs-owner select").waitFor();
   assert.equal(await page.locator("#ytsubs article").count(), 0);
+  const gap = await page.evaluate(() => {
+    const ours = document.querySelector("#ytsubs.is-channel");
+    ours.parentElement.style.minHeight = "3000px"; // spare height, as on a short page
+    return ours.offsetHeight;
+  });
+  assert.ok(gap <= 60, `${gap}px of empty space above YouTube's page`);
   await context.unroute("**/youtubei/v1/browse*", lists);
   await context.unroute(`**/feeds/videos.xml?*${EMPTY.slice(2)}`, feed);
 });

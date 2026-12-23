@@ -1186,6 +1186,7 @@ ytd-page-manager#page-manager:has(> #ytsubs) > * {
 
 /* A channel's page, as wide as YouTube's heading above it. */
 ytd-two-column-browse-results-renderer:has(> #ytsubs) {
+  align-content: flex-start !important; /* or spare height goes into our part */
   flex-wrap: wrap;
 }
 

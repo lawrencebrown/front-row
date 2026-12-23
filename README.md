@@ -2,6 +2,8 @@
 
 A browser extension that rearranges YouTube around the channels you follow. It works in Chrome, Brave and other browsers based on Chromium.
 
+**[Download Front Row](https://github.com/lawrencebrown/front-row/releases/latest/download/front-row.zip)**, then follow [the install steps](#install-it).
+
 - **Home that ends**: 12 picks a day from your subscriptions instead of an endless feed.
 - **Groups**: your subscriptions sorted by subject, each with its latest videos and its best of all time.
 - **Why not try?**: channels you don't follow, similar to the ones you do, including small ones.
@@ -16,12 +18,12 @@ Every part has a switch that brings YouTube's own version back.
 
 It isn't in the Chrome Web Store, so you load it yourself:
 
-1. On this page, press **Code → Download ZIP** and unzip it somewhere you'll keep it. If you delete or move that folder, the extension stops working and loses your groups.
+1. [Download front-row.zip](https://github.com/lawrencebrown/front-row/releases/latest/download/front-row.zip) and unzip it somewhere you'll keep it. If you delete or move that folder, the extension stops working and loses your groups.
 2. Open `chrome://extensions` (`brave://extensions` in Brave) and turn on **Developer mode**.
 3. Press **Load unpacked** and choose the folder that contains `manifest.json`.
 4. Open [your subscriptions on YouTube](https://www.youtube.com/feed/subscriptions), signed in.
 
-The first visit reads each of your channels once, which takes about 20 seconds for 370 channels. Groups are guessed from what each channel is about. To sort them your way, press **Sort with AI**: copy the prompt, paste it into an AI assistant such as Claude, ChatGPT or Gemini, tell it what you'd change or just say "do it", then paste its final answer back. Or move channels yourself with **Edit channels**.
+The first visit reads each of your channels once, which takes about half a minute for 370 channels. Groups are guessed from what each channel is about. To sort them your way, press **Sort with AI**: copy the prompt, paste it into an AI assistant such as Claude, ChatGPT or Gemini, tell it what you'd change or just say "do it", then paste its final answer back. Or move channels yourself with **Edit channels**.
 
 To update, download it again, replace what's in the same folder, and press the reload arrow on the extensions page.
 
@@ -102,7 +104,7 @@ These searches of your channels are sent without your cookies, so they don't fil
 - **Timeline** switches back to YouTube's own view.
 - `my-groups.json` (optional, in the extension's folder) is a hand-sorted list of channels and can add groups of its own. It looks like `test/fixtures/my-groups.sample.json`. Git ignores it. Reload the page after editing it.
 - Channels that aren't in it are grouped by a word list in `src/subs/classifier.js`, matched against each channel's name, keywords, description and recent video titles.
-- Data comes only from youtube.com and is stored only in this browser. The first visit reads every channel once, which takes about 20 seconds for 370 channels.
+- Data comes only from youtube.com and is stored only in this browser. The first visit reads every channel once, which takes about half a minute for 370 channels.
 
 ## Toolbar popup
 
