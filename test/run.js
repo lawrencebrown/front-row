@@ -10,6 +10,9 @@ import { launch, ROOT } from "./launch.js";
 
 const full = process.argv.includes("--full");
 const wordsOnly = process.argv.includes("--words-only");
+// --only=search runs the first check, which loads everything, and those with "search" in their name.
+const only = process.argv.find((option) => option.startsWith("--only="))?.slice(7);
+let first = true;
 const groupsFile = wordsOnly ? null : path.join(ROOT, full ? "my-groups.json" : "test/fixtures/my-groups.sample.json");
 const sorted = groupsFile ? JSON.parse(fs.readFileSync(groupsFile, "utf8")).groups : [];
 const read = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, "test/fixtures", file), "utf8"));
@@ -52,6 +55,7 @@ await context.route("**/feed/subscriptions", (route) =>
 );
 
 // History, signed out, is empty: two part-watched videos and a finished one.
+// One was also watched on an earlier day, so YouTube lists it twice.
 const watchedVideo = (contentId, title, startPercent, startTimeSeconds) => ({
   lockupViewModel: {
     contentId,
@@ -60,7 +64,7 @@ const watchedVideo = (contentId, title, startPercent, startTimeSeconds) => ({
     rendererContext: { watchEndpoint: { videoId: contentId, startTimeSeconds } },
   },
 });
-const watchHistory = { contents: [watchedVideo("dQw4w9WgXcQ", "Half watched", 50, 106), watchedVideo("jNQXAC9IVRw", "Finished", 100), watchedVideo("9bZkp7q19f0", "Just started", 8, 20)] };
+const watchHistory = { contents: [watchedVideo("dQw4w9WgXcQ", "Half watched", 50, 106), watchedVideo("jNQXAC9IVRw", "Finished", 100), watchedVideo("9bZkp7q19f0", "Just started", 8, 20), watchedVideo("dQw4w9WgXcQ", "Half watched", 20, 40)] };
 await context.route("**/feed/history", (route) =>
   route.fulfill({ contentType: "text/html", body: `<script>var ytInitialData = ${JSON.stringify(watchHistory)};</script>` })
 );
@@ -151,6 +155,8 @@ const row = (id) => page.locator(`.ytsubs-row[data-group="${id}"]`);
 
 let failed = 0;
 async function check(name, run, { required = false } = {}) {
+  if (only && !first && !name.includes(only)) return;
+  first = false;
   const start = Date.now();
   try {
     await run();
@@ -907,6 +913,31 @@ await check("puts your channels first in search, and searches inside a group", a
   const before = await results("others").count();
   await page.locator('#ytsubs [data-results="others"]').getByRole("button", { name: "Show more" }).click();
   await page.waitForFunction((count) => document.querySelectorAll('#ytsubs [data-results="others"] article').length > count, before, { timeout: 15_000 });
+
+  // Opened from a link, YouTube can finish loading while the results are still being read.
+  // With no videos known yet, and too many channels to look through them all, only those
+  // results tell which to choose.
+  const storage = context.serviceWorkers()[0];
+  const known = await storage.evaluate(async () => {
+    const all = Object.entries(await chrome.storage.local.get(null)).filter(([key]) => /^subs\.(videos|popular|library\.)/.test(key));
+    await chrome.storage.local.remove(all.map(([key]) => key));
+    const { "subs.channels": following } = await chrome.storage.local.get("subs.channels");
+    const more = Array.from({ length: 10 }, (_, index) => ({ ...following[0], id: `UCtest${index}`, title: `Channel number ${index}` }));
+    await chrome.storage.local.set({ "subs.channels": [...more, ...following] });
+    return { ...Object.fromEntries(all), "subs.channels": following };
+  });
+  const direct = await context.newPage();
+  await direct.addInitScript(() => {
+    const opened = Date.now();
+    window.addEventListener("yt-subs-request-search", (event) => Date.now() - opened < 4000 && event.stopImmediatePropagation());
+    const timer = setInterval(() => window.dispatchEvent(new CustomEvent("yt-navigate-finish")), 20);
+    setTimeout(() => clearInterval(timer), 8000);
+  });
+  await direct.goto("https://www.youtube.com/results?search_query=why+i+season+my+cutting+board+not+my+steak");
+  await direct.locator('#ytsubs [data-results="others"] article').first().waitFor({ timeout: 20_000 });
+  await direct.locator('#ytsubs [data-results="mine"] article').first().waitFor({ timeout: 15_000 });
+  await direct.close();
+  await storage.evaluate((all) => chrome.storage.local.set(all), known);
 
   // A group, which stays chosen when the filter changes and after Back.
   await page.locator("#ytsubs .ytsubs-chips button").nth(1).click();

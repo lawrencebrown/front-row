@@ -238,7 +238,7 @@
     const html = await fetch("/feed/history").then((response) => response.text());
     const json = html.match(/var ytInitialData = (\{.*?\});<\/script>/s)?.[1];
     if (!json) return [];
-    return findAll(JSON.parse(json).contents, "lockupViewModel").map((lockup) => {
+    const videos = findAll(JSON.parse(json).contents, "lockupViewModel").map((lockup) => {
       const [channel, ...details] = findAll(lockup.metadata, "metadataParts").flat().map((part) => part.text?.content).filter(Boolean);
       const channelId = findAll(lockup.metadata, "browseEndpoint").find((end) => end.browseId?.startsWith("UC"))?.browseId;
       return {
@@ -252,6 +252,8 @@
         channel: channelId && { id: channelId, title: channel, url: `/channel/${channelId}` },
       };
     });
+    // A video watched on two days is listed on both. The newest, listed first, knows where you stopped.
+    return videos.filter(({ id }, index) => videos.findIndex((video) => video.id === id) === index);
   }
 
   // The first hundred videos on your Watch Later list, in its own order.
@@ -1470,8 +1472,11 @@
 
   async function loadSearch(query, time, groupId) {
     const key = `${query}\n${time}`;
-    if (state.search?.key === key && state.search.status !== "failed") return findMine(state.search, groupId);
-    const search = (state.search = { key, query, time, status: "loading", theirs: false, results: [], channels: [], corrected: null, next: null, more: "", found: new Map(), looking: {} });
+    if (state.search?.key === key && state.search.status === "ready") return findMine(state.search, groupId);
+    // Asked again while it's being read, as happens when YouTube finishes loading. Which of
+    // your channels to look through depends on the results, so that has to wait for them.
+    if (state.search?.key === key && state.search.status === "loading") return void (state.search.group = groupId || null);
+    const search = (state.search = { key, query, time, status: "loading", theirs: false, results: [], channels: [], corrected: null, next: null, more: "", found: new Map(), looking: {}, group: groupId || null });
     const { href } = location;
     notify();
     for (let attempt = 0; attempt < 60 && search.status === "loading"; attempt++) {
@@ -1491,7 +1496,7 @@
     if (search.status === "loading") search.status = "failed";
     notify();
     if (search.status !== "ready" || search.theirs) return;
-    await findMine(search, groupId);
+    await findMine(search, search.group);
     // When most of the results were your channels' own, there's little left below them.
     const mine = new Set(state.channels.map(({ id }) => id));
     if (state.search === search && search.results.filter(({ channel }) => !mine.has(channel?.id)).length < FEW_RESULTS) await moreResults();
