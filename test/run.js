@@ -107,6 +107,14 @@ if (wordsOnly) {
   });
 }
 
+// Suggestions are otherwise also found in the background, which would upset the checks that
+// time them or count requests. One check turns it on.
+const aheadToday = async (count) => {
+  const worker = context.serviceWorkers()[0] || (await context.waitForEvent("serviceworker"));
+  await worker.evaluate((count) => chrome.storage.local.set({ "subs.ahead": { date: new Date().toDateString(), count, at: 0 }, "subs.searchesPaused": 0 }), count);
+};
+await aheadToday(99);
+
 const entry = ({ id, title }) => ({
   guideEntryRenderer: {
     navigationEndpoint: { browseEndpoint: { browseId: id, canonicalBaseUrl: `/channel/${id}` } },
@@ -339,6 +347,13 @@ await check("shows new videos in a large banner you can flip through", async () 
   }
   assert.equal(labels.size, count, "two featured videos from one group");
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-pressed")), "true", "keyboard focus lost");
+  // New data redraws the page while someone is using the keyboard.
+  const chip = page.locator(".ytsubs-chips button", { hasText: "Food" }).first();
+  await chip.focus();
+  await chip.evaluate((node) => (node.dataset.old = "yes"));
+  await context.serviceWorkers()[0].evaluate(() => chrome.storage.local.set({ "subs.restored": Date.now() }));
+  await page.waitForFunction(() => !document.querySelector("[data-old]"), null, { timeout: 5000 });
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Food", "keyboard focus lost when new data arrived");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "page scrolls sideways");
   await shot("banner");
 });
@@ -422,6 +437,30 @@ await check("suggests similar channels of different sizes, and hides ones you di
   await page.getByRole("button", { name: "Best of" }).click();
 });
 
+await check("finds suggestions in the background for the group you have open", async () => {
+  let searches = 0;
+  const count = (request) => request.url().includes("/youtubei/v1/search") && searches++;
+  const saved = () => context.serviceWorkers()[0].evaluate(() => chrome.storage.local.get("subs.similar.ai").then((all) => all["subs.similar.ai"]));
+  await aheadToday(0);
+  page.on("request", count);
+  await page.locator(".ytsubs-chips button", { hasText: "AI" }).first().click();
+  const start = Date.now();
+  while (!(await saved()) && Date.now() - start < 40_000) await page.waitForTimeout(250);
+  await aheadToday(99);
+  const { quick, ahead, items } = await saved();
+  assert.ok(quick && ahead && items.length, `${items.length} suggestions`);
+  assert.equal(searches, 0, "searched in the background");
+  page.off("request", count);
+  const asked = Date.now();
+  await page.getByRole("button", { name: "Why not try?" }).click();
+  await page.locator(".ytsubs-try").first().waitFor();
+  console.log(`      ${items.length} ready after ${((asked - start) / 1000).toFixed(1)} s, shown ${Date.now() - asked} ms after asking`);
+  assert.ok(Date.now() - asked < 1000, "not there straight away");
+  await page.locator(".ytsubs-finding").waitFor({ state: "detached", timeout: 60_000 });
+  assert.equal((await saved()).quick, false, "the rest weren't looked for");
+  await page.getByRole("button", { name: "Best of" }).click();
+});
+
 await check("sorts with an assistant's answer, remembers it, and undoes it", async () => {
   const names = () => page.locator(".ytsubs-chips button").allTextContents();
   await page.locator(".ytsubs-chips button", { hasText: "All" }).click();
@@ -436,6 +475,8 @@ await check("sorts with an assistant's answer, remembers it, and undoes it", asy
   const numbers = [...prompt.split("My channels:\n")[1].matchAll(/^(\d+)\. /gm)].map((match) => Number(match[1]));
   assert.equal(numbers.length, channels.length);
   assert.match(prompt, /Adam Ragusea \(I put this in: Test kitchen\)/);
+  assert.ok(prompt.length <= 28_000, `the prompt is ${prompt.length} characters, too long for some assistants`);
+  assert.match(prompt, /\nEND OF LIST\n$/);
 
   // Messy on purpose: chat text, bold, a bullet, a count, a wrapped line, a repeat, an unknown number, one left out.
   const [first, second, third, ...rest] = numbers;
@@ -443,11 +484,22 @@ await check("sorts with an assistant's answer, remembers it, and undoes it", asy
   const input = page.getByLabel("The assistant's final answer");
   await input.fill("Sounds good to me!");
   assert.ok(await page.getByRole("button", { name: "Use these groups" }).isDisabled());
+  // The assistant's first reply: group sizes, not channel numbers.
+  await input.fill(`| Group | Channels |\n|---|---|\n| Food | ${first} |\n| Cars | ${second} |\n| Tech | ${third} |`);
+  await page.getByText("These are the suggested groups").waitFor();
+  assert.ok(await page.getByRole("button", { name: "Use these groups" }).isDisabled());
   await input.fill(`Here you go:\n\`\`\`\n**Food**: ${first}, ${second}\n- 3D & Robots (1): ${third}, ${first}, 99999\nThe rest: ${rest[0]},\n${rest.slice(1).join(", ")}\n\`\`\`\nEnjoy!`);
   const preview = await page.locator(".ytsubs-preview").textContent();
   assert.match(preview, new RegExp(`3 groups, ${channels.length - 1} channels`));
   assert.match(preview, /Food \(2\), 3D & Robots \(1\), The rest/);
-  assert.match(preview, new RegExp(`1 channel missing .* numbers ${left}\\.`));
+  assert.match(preview, /1 channel missing from the answer/);
+  await page.getByRole("button", { name: "Copy a reply asking for them" }).click();
+  await page.getByText("Copied. Paste it into the same chat.").waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), new RegExp(`left out this channel: ${left}\\.`));
+  await page.getByRole("button", { name: "Use these groups" }).evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    if (box.bottom > node.closest(".ytsubs-dialog").getBoundingClientRect().bottom) throw new Error("the button is out of sight");
+  });
   await shot("sort-with-ai");
   await page.getByRole("button", { name: "Use these groups" }).click();
   await page.locator(".ytsubs-dialog").waitFor({ state: "detached" });

@@ -21,6 +21,9 @@
   const SEARCHES_AT_ONCE = 3; // each is two requests, and YouTube minds these more than others
   const SEARCH_PAUSE = HOUR; // when YouTube refuses them
   const SIMILAR_VERSION = 4; // raise it when matching changes, so saved results are redone
+  // Suggestions are prepared before you ask, but slowly: YouTube refuses networks that send a lot.
+  const AHEAD_A_DAY = 6; // groups, about 70 requests each. Twice that for groups you open.
+  const AHEAD_GAP = 90e3;
   const SIMILAR_TOGETHER = 3; // that many new ones before the page is drawn again
   const SIMILAR_VIDEOS = 8; // per suggested channel, enough to fill the widest row
   const SMALL_CHECKED = 40; // the same, for small channels found by searching
@@ -390,6 +393,7 @@
     await save("videos", "profiles", "extras");
     notify();
     loadPopular();
+    prepareSimilar();
   }
 
   function refresh() {
@@ -739,8 +743,8 @@
   // Calls onFound(items) whenever there are a few more to show. Looks in two places at the
   // same time, next to the group's videos and in searches, as either can be slow. Each has a
   // quick first round and a thorough second one.
-  // quick: only the first round.
-  async function findSimilar(group, quick, onFound) {
+  // quick: only the first round. ahead: without searches, which YouTube minds most.
+  async function findSimilar(group, { quick, ahead }, onFound) {
     const followed = new Set(state.channels.map(({ id }) => id));
     const inside = new Set(group.channels.map(({ id }) => id));
     const likeness = Topics.likeness({
@@ -886,17 +890,27 @@
     }
 
     try {
-      await Promise.all([lookBeside(), lookInSearch()]);
+      await Promise.all([lookBeside(), !ahead && lookInSearch()]);
     } finally {
       stopped = true;
     }
   }
 
+  const isCurrent = (stored, members) =>
+    stored?.version === SIMILAR_VERSION &&
+    Date.now() - stored.at < SIMILAR_TTL &&
+    // Sorting again can fill a group with quite different channels.
+    members.filter((id) => stored.members.includes(id)).length >= members.length * 0.7;
+
+  const wanted = new Set(); // groups you opened while only a few were being looked for
+
   // more: look again from other videos, and add to what's already there.
   // quick: a few will do. Opening the group's own page finds the rest.
-  async function loadSimilar(groupId, { more = false, quick = false } = {}) {
+  // ahead: nobody is waiting for it.
+  async function loadSimilar(groupId, { more = false, quick = false, ahead = false } = {}) {
     const known = similar.get(groupId);
-    if (known?.status === "loading" || (known && !more && (quick || !known.quick))) return;
+    if (known?.status === "loading" && !quick) wanted.add(groupId);
+    if (known?.status === "loading" || (known && !more && (ahead || (quick && !known.ahead) || !known.quick))) return;
     similar.set(groupId, { items: [], ...known, status: "loading" });
     notify();
     try {
@@ -909,13 +923,10 @@
       const group = groups().find(({ id }) => id === groupId);
       if (!group) return void similar.delete(groupId);
       const members = group.channels.map(({ id }) => id);
-      const current =
-        stored?.version === SIMILAR_VERSION &&
-        Date.now() - stored.at < SIMILAR_TTL &&
-        // Sorting again can fill a group with quite different channels.
-        members.filter((id) => stored.members.includes(id)).length >= members.length * 0.7;
+      const current = isCurrent(stored, members);
       if (current) {
-        const enough = !more && (quick || !stored.quick);
+        // Home wants small channels too, which only searches find.
+        const enough = !more && (ahead || (quick && !stored.ahead) || !stored.quick);
         similar.set(groupId, { ...stored, status: enough ? "ready" : "loading" });
         if (enough) return;
         notify();
@@ -925,7 +936,7 @@
 
       const items = new Map((current ? stored.items : known?.items || []).map((item) => [item.id, item]));
       let batch = Math.max(0, ...[...items.values()].map((item) => item.batch || 0));
-      await findSimilar(group, quick, (found) => {
+      await findSimilar(group, { quick, ahead }, (found) => {
         batch++;
         for (const item of found) {
           const shown = items.get(item.id);
@@ -938,17 +949,56 @@
       });
       // Without searches, small channels are missing. Those are looked for again tomorrow.
       const at = searchesPaused() ? Date.now() - SIMILAR_TTL + DAY : Date.now();
-      const result = { at, version: SIMILAR_VERSION, quick, members, items: [...items.values()] };
+      const result = { at, version: SIMILAR_VERSION, quick, ahead, members, items: [...items.values()] };
       similar.set(groupId, { ...result, status: "ready" });
       // On the next visit they're all ranked together.
       const unordered = result.items.map(({ batch, ...item }) => item);
       await chrome.storage.local.set({ [similarKey(groupId)]: { ...result, items: unordered } });
     } catch (error) {
       console.warn("[YouTube similar channels]", error);
-      similar.set(groupId, { ...similar.get(groupId), status: "failed" });
+      // If nobody asked yet, it's tried again when they do.
+      if (ahead) similar.delete(groupId);
+      else similar.set(groupId, { ...similar.get(groupId), status: "failed" });
     } finally {
+      if (!quick) wanted.delete(groupId);
       notify();
     }
+    if (wanted.delete(groupId)) await loadSimilar(groupId);
+  }
+
+  // Finds a few suggestions for the group you're looking at, and then for others, so
+  // they're there when you open them.
+  let aheadTimer = 0;
+  let aheadGroup = null;
+
+  function prepareSimilar(groupId) {
+    if (groupId) aheadGroup = groupId;
+    clearTimeout(aheadTimer);
+    aheadTimer = setTimeout(() => prepareNext().catch((error) => console.warn("[YouTube similar channels]", error)), groupId ? 3000 : 30e3);
+  }
+
+  async function prepareNext() {
+    const later = (wait) => (aheadTimer = setTimeout(() => prepareNext().catch(() => {}), wait));
+    const busy = running || popularWorkers || [...similar.values()].some(({ status }) => status === "loading");
+    if (document.hidden || busy) return void later(10e3);
+
+    const options = groups().filter(({ id, channels }) => id === aheadGroup || (id !== Classifier.OTHER && channels.length >= 3));
+    const first = options.find(({ id }) => id === aheadGroup);
+    const stored = await chrome.storage.local.get(["subs.ahead", "subs.searchesPaused", ...options.map(({ id }) => similarKey(id))]);
+    if (Date.now() < stored["subs.searchesPaused"]) return; // YouTube has had enough for now.
+    const known = stored["subs.ahead"];
+    const done = known?.date === todaysDate() ? known : { date: todaysDate(), count: 0, at: 0 }; // by any tab
+
+    const missing = ({ id, channels }) => !similar.has(id) && !isCurrent(stored[similarKey(id)], channels.map((channel) => channel.id));
+    const isFirst = first && missing(first);
+    const group = isFirst ? first : options.find(missing);
+    if (!group || done.count >= AHEAD_A_DAY * (isFirst ? 2 : 1)) return;
+    const wait = done.at + AHEAD_GAP - Date.now();
+    if (!isFirst && wait > 0) return void later(wait);
+
+    await chrome.storage.local.set({ "subs.ahead": { ...done, count: done.count + 1, at: Date.now() } });
+    await loadSimilar(group.id, { quick: true, ahead: true });
+    if (similar.has(group.id)) later(AHEAD_GAP); // Otherwise it failed, so leave YouTube alone.
   }
 
   const SIZES = { small: [0, 50e3], medium: [50e3, 500e3], large: [500e3, Infinity] };
@@ -1796,6 +1846,7 @@
     setTopics,
     topicsPrompt,
     loadSimilar,
+    prepareSimilar,
     similarTo,
     dismiss,
     loadTidy,
@@ -1833,6 +1884,7 @@
     addGroup,
     agentPrompt,
     readAnswer,
+    askForMissing: Agent.askForMissing,
     applyAnswer,
     undoAnswer,
     hasSortedList: () => sortedGroups.length > 0,

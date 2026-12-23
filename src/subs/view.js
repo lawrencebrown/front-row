@@ -173,10 +173,19 @@
     replaceIn(root, ...children);
   }
 
+  // New data redraws the page at any moment, which would drop the keyboard back to the start.
+  function keepFocus(place, node) {
+    const label = (one) => one.getAttribute("aria-label") || one.textContent;
+    const twin = () => node.matches("a, button") && [...place.querySelectorAll(node.localName)].find((one) => one.className === node.className && one.href === node.href && label(one) === label(node));
+    (node.isConnected ? node : twin())?.focus?.({ preventScroll: true });
+  }
+
   function replaceIn(place, ...children) {
     const rails = () => [...place.querySelectorAll(".ytsubs-rail")];
     const before = new Map(rails().map((node) => [node.dataset.rail, node.firstChild.scrollLeft]));
+    const focused = place.contains(document.activeElement) && document.activeElement;
     place.replaceChildren(...children.flat().filter(Boolean));
+    if (focused) keepFocus(place, focused);
     for (const node of rails()) {
       const scroller = node.firstChild;
       scroller.scrollLeft = before.get(node.dataset.rail) || 0;
@@ -1280,6 +1289,17 @@
       }
     });
 
+    // Something to send back to the assistant when its answer isn't complete.
+    const copyReply = (reply) =>
+      el("button", {
+        type: "button",
+        className: "ytsubs-button",
+        onclick: async ({ currentTarget }) => {
+          const done = await navigator.clipboard.writeText(reply).then(() => true, () => false);
+          currentTarget.textContent = done ? "Copied. Paste it into the same chat." : "Couldn't copy. Try again.";
+        },
+      }, "Copy a reply asking for them");
+
     const preview = el("div", { className: "ytsubs-preview", role: "status" });
     const input = el("textarea", { rows: 5, value, placeholder, "aria-label": "The assistant's final answer" });
     const apply = button(applyLabel, async () => {
@@ -1287,11 +1307,14 @@
       dialog.close();
     });
     const check = () => {
-      const { ready, lines } = read(input.value);
+      const { ready, lines, reply } = read(input.value);
       apply.disabled = !ready;
-      preview.replaceChildren(...(input.value.trim() ? lines.filter(Boolean).map((line) => el("p", {}, line)) : []));
+      preview.replaceChildren(...(input.value.trim() ? lines.filter(Boolean).map((line) => el("p", {}, line)) : []), ...(reply ? [copyReply(reply)] : []));
     };
-    input.addEventListener("input", check);
+    input.addEventListener("input", () => {
+      check();
+      if (!apply.disabled) apply.scrollIntoView({ block: "end" });
+    });
     check();
 
     openDialog(
@@ -1331,12 +1354,15 @@
       title: "Sort with AI",
       copyNote: "It lists your channels with their descriptions and latest video titles, and explains the job.",
       prompt: Data.agentPrompt,
-      talkNote: "It will suggest groups and ask what you'd change. When you're happy, ask for the final sorting.",
+      talkNote: "It will suggest groups and ask what you'd change. Answer in your own words, or say “just do it”. It then writes the final sorting.",
       pasteTitle: "Paste the final sorting",
       placeholder: "Food: 1, 4, 9\nCars: 2, 3",
       read: (text) => {
-        const { groups, missing, unknown } = Data.readAnswer(text);
+        const { groups, missing, unknown, unread, isSuggestion } = Data.readAnswer(text);
         const count = groups.reduce((total, group) => total + group.numbers.length, 0);
+        if (isSuggestion) {
+          return { ready: false, lines: ["These are the suggested groups, without the channels in them. Tell your assistant what to change, or say “just do it”, then paste its next answer."] };
+        }
         if (!count) {
           return { ready: false, lines: ["No groups found. Paste the code block from the end of your chat, with one line per group."] };
         }
@@ -1346,9 +1372,11 @@
             `${plural(groups.length, "group")}, ${plural(count, "channel")}:`,
             groups.map((group) => `${group.name} (${group.numbers.length})`).join(", "),
             missing.length > 0 &&
-              `${plural(missing.length, "channel")} missing from the answer. They'll stay sorted automatically, or ask your assistant to add numbers ${firstFew(missing)}.`,
+              `${plural(missing.length, "channel")} missing from the answer. You can carry on, and they'll be sorted automatically.`,
+            unread.length > 0 && `Couldn't read the numbers for ${firstFew(unread)}.`,
             unknown.length > 0 && `Ignored numbers that aren't in your list: ${firstFew(unknown)}.`,
           ],
+          reply: missing.length > 0 && Data.askForMissing(missing),
         };
       },
       applyLabel: "Use these groups",
@@ -1461,6 +1489,7 @@
     Data.loadPopular(ui.group);
     Data.loadLibrary(ui.group);
     if (ui.view === "try") Data.loadSimilar(ui.group);
+    else Data.prepareSimilar(ui.group);
   }
 
   function setView(view) {

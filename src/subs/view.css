@@ -120,7 +120,7 @@ ytd-page-manager#page-manager:has(> #ytsubs) > * {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
+  margin-block: 16px;
   padding: 12px 12px 12px 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -699,6 +699,10 @@ ytd-page-manager#page-manager:has(> #ytsubs) > * {
   color: var(--text-muted);
 }
 
+.ytsubs-steps > li > .ytsubs-button {
+  scroll-margin-bottom: 20px;
+}
+
 .ytsubs-steps p:empty,
 .ytsubs-preview:empty {
   display: none;
@@ -733,6 +737,7 @@ ytd-page-manager#page-manager:has(> #ytsubs) > * {
 
 .ytsubs-preview {
   display: grid;
+  justify-items: start;
   gap: 4px;
 }
 
