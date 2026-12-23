@@ -95,6 +95,18 @@ if (wordsOnly) {
 let relatedBroken = wordsOnly;
 await context.route("**/youtubei/v1/next*", (route) => (relatedBroken ? route.fulfill({ status: 500 }) : route.continue()));
 
+// Searches for small channels are refused in that run, slowly, as YouTube does when a
+// network has sent many.
+let refused = 0;
+if (wordsOnly) {
+  await context.route("**/youtubei/v1/search*", async (route) => {
+    if (!route.request().postData()?.includes('"hl":"en"') || !/EgIQAQ==|EgQIBRAB/.test(route.request().postData())) return route.fallback();
+    refused++;
+    await new Promise((resolve) => setTimeout(resolve, 8000));
+    await route.fulfill({ status: 403, body: "" }).catch(() => {}); // It may have been given up on.
+  });
+}
+
 const entry = ({ id, title }) => ({
   guideEntryRenderer: {
     navigationEndpoint: { browseEndpoint: { browseId: id, canonicalBaseUrl: `/channel/${id}` } },
@@ -350,7 +362,12 @@ await check("suggests similar channels of different sizes, and hides ones you di
   await shot("try-early");
   await page.locator(".ytsubs-finding").waitFor({ state: "detached", timeout: 60_000 });
   console.log(`      first ${early.length} after ${firstAfter} s, all after ${seconds()} s`);
-  assert.ok(Number(firstAfter) < 10, "the first suggestions took too long");
+  assert.ok(Number(firstAfter) < 6, "the first suggestions took too long");
+  const paused = await context.serviceWorkers()[0].evaluate(() => chrome.storage.local.get("subs.searchesPaused").then((all) => all["subs.searchesPaused"] > Date.now()));
+  if (wordsOnly) {
+    assert.ok(paused, "didn't notice that YouTube refused");
+    assert.ok(refused <= 12, `${refused} searches sent, though YouTube refused them`); // two tries, 6 at once
+  } else if (paused) console.log("      YouTube refused the searches for small channels");
   assert.deepEqual((await ids()).slice(0, early.length), early, "suggestions moved while loading");
   await page.waitForFunction(() => [...document.querySelectorAll(".ytsubs-try .ytsubs-thumb img")].slice(0, 3).every((img) => img.naturalWidth > 0));
   await shot("try");
@@ -378,7 +395,7 @@ await check("suggests similar channels of different sizes, and hides ones you di
       await page.getByRole("button", { name }).click();
       return cards.count();
     };
-    for (const name of ["Under 50K", "50K to 500K", "Over 500K"]) assert.ok(await count(name), `none ${name}`);
+    for (const name of ["Under 50K", "50K to 500K", "Over 500K"]) assert.ok((await count(name)) || (paused && name === "Under 50K"), `none ${name}`);
     await page.getByRole("button", { name: "Under 50K" }).click();
     await shot("try-small");
     await page.getByRole("button", { name: "Any size" }).click();

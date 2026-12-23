@@ -18,7 +18,10 @@
   const SIMILAR_SEEDS = 60; // videos whose related videos we look through, per group
   const SIMILAR_CHECKED = 60; // channels found that way that get a closer look
   const SIMILAR_AT_ONCE = 12; // requests; YouTube takes a second over each, however many there are
+  const SEARCHES_AT_ONCE = 3; // each is two requests, and YouTube minds these more than others
+  const SEARCH_PAUSE = HOUR; // when YouTube refuses them
   const SIMILAR_VERSION = 4; // raise it when matching changes, so saved results are redone
+  const SIMILAR_TOGETHER = 3; // that many new ones before the page is drawn again
   const SIMILAR_VIDEOS = 8; // per suggested channel, enough to fill the widest row
   const SMALL_CHECKED = 40; // the same, for small channels found by searching
   // A quick first look, so there's something to see within a few seconds.
@@ -145,7 +148,7 @@
       ...options,
     });
     if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`YouTube returned ${response.status} for ${endpoint}`);
+    if (!response.ok) throw Object.assign(new Error(`YouTube returned ${response.status} for ${endpoint}`), { status: response.status });
     return response.json();
   }
 
@@ -653,11 +656,11 @@
   const similar = new Map();
   const similarKey = (groupId) => `subs.similar.${groupId}`;
 
-  async function each(list, run) {
+  async function each(list, run, atOnce = SIMILAR_AT_ONCE) {
     const queue = [...list];
     let failed = 0;
     await Promise.all(
-      Array.from({ length: SIMILAR_AT_ONCE }, async () => {
+      Array.from({ length: atOnce }, async () => {
         while (queue.length) await run(queue.shift()).catch(() => failed++);
       })
     );
@@ -684,10 +687,26 @@
 
   // YouTube shows popular channels next to popular videos, so small ones have to be
   // searched for. Two searches: any time, and this year.
+  // YouTube refuses these for a while if a network sends many, and takes up to ten seconds
+  // to say so. Then none are sent for an hour, from any tab.
+  let refusal = new AbortController();
+  let pausedUntil = 0;
+  const searchesPaused = () => Date.now() < pausedUntil;
+
   async function searchSmall(query) {
+    if (searchesPaused()) throw new Error("Searches are paused");
+    const options = { credentials: "omit", fields: "contents", signal: refusal.signal };
     const pages = await Promise.all(
-      ["EgIQAQ==", "EgQIBRAB"].map((params) => askYouTube("search", { query, params }, { hl: "en" }, { credentials: "omit", fields: "contents" }))
-    );
+      ["EgIQAQ==", "EgQIBRAB"].map((params) => askYouTube("search", { query, params }, { hl: "en" }, options))
+    ).catch((error) => {
+      if ([403, 429].includes(error.status) && !searchesPaused()) {
+        pausedUntil = Date.now() + SEARCH_PAUSE;
+        chrome.storage.local.set({ "subs.searchesPaused": pausedUntil });
+        refusal.abort(); // The others on their way would only be refused too.
+        refusal = new AbortController();
+      }
+      throw error;
+    });
     return findAll(pages, "videoRenderer")
       .filter((video) => parseInt((video.viewCountText?.simpleText || "").replace(/,/g, ""), 10) < SMALL_VIEWS)
       .map((video) => ({
@@ -717,7 +736,9 @@
     };
   }
 
-  // Calls onFound(items) after a quick first round and again after a thorough second one.
+  // Calls onFound(items) whenever there are a few more to show. Looks in two places at the
+  // same time, next to the group's videos and in searches, as either can be slow. Each has a
+  // quick first round and a thorough second one.
   // quick: only the first round.
   async function findSimilar(group, quick, onFound) {
     const followed = new Set(state.channels.map(({ id }) => id));
@@ -791,16 +812,30 @@
       const from = [...(related.get(id)?.from || []), ...(small.get(id)?.from || [])];
       return { from: [...new Set(from)], topics: [...(small.get(id)?.topics || [])] };
     };
+    let stopped = false;
+    let shown = 0;
+    const publish = (atLeast = 1) => {
+      const items = [...checked].filter(([, item]) => item);
+      if (stopped || items.length < shown + atLeast) return;
+      shown = items.length;
+      onFound(
+        items.map(([id, { like, ...item }]) => {
+          const { from, topics } = why(id);
+          return { ...item, from, topics, fit: like * Math.log2(1 + from.length + topics.length) };
+        })
+      );
+    };
+
     const examine = async (id) => {
       const recent = await fetchVideos(id);
       const titles = recent.map((video) => video.title);
       const like = likeness(titles);
-      checked.set(id, null);
       if (recent.length < 3 || like < enough) return;
       const example = recent.find((video) => !video.short) || recent[0];
       const [channel, popular, beside] = await Promise.all([
         fetchChannel(id),
-        fetchPopular(id).catch(() => []),
+        // Only for choosing which videos to show. Recent ones will do if it's slow.
+        Promise.race([fetchPopular(id).catch(() => []), new Promise((resolve) => setTimeout(resolve, 2000, []))]),
         fetchRelated(example.id).catch(() => []),
       ]);
       if (channel.subscribers < SIMILAR_MIN_SUBSCRIBERS) return;
@@ -815,28 +850,46 @@
         like,
         videos: videos.filter((video, index) => videos.findIndex(({ id }) => id === video.id) === index).slice(0, SIMILAR_VIDEOS),
       });
+      publish(SIMILAR_TOGETHER);
     };
 
-    async function round(seeds, searches, limits) {
-      const [failed] = await Promise.all([
-        each(seeds, async ({ id, channel }) => note(related, await fetchRelated(id), { from: channel.id })),
-        // Without the searches there are fewer small channels, but still something to show.
-        each(searches, async ({ query, ...reason }) => note(small, await searchSmall(query), reason)),
-      ]);
-      if (failed && failed >= seeds.length / 2) throw new Error("Couldn't load related videos");
-      const candidates = [...mostPromising(related, limits.related), ...mostPromising(small, limits.small)].map(({ id }) => id);
-      const waiting = [...new Set(candidates)].filter((id) => !checked.has(id));
-      const unchecked = await each(waiting, examine);
-      if (unchecked && unchecked >= waiting.length / 2) throw new Error("Couldn't load similar channels");
-      onFound(
-        [...checked].filter(([, item]) => item).map(([id, { like, ...item }]) => {
-          const { from, topics } = why(id);
-          return { ...item, from, topics, fit: like * Math.log2(1 + from.length + topics.length) };
+    async function examineBest(found, limit) {
+      const waiting = mostPromising(found, limit).map(({ id }) => id).filter((id) => !checked.has(id));
+      for (const id of waiting) checked.set(id, null); // So the other search doesn't take it too.
+      const failed = await each(waiting, (id) =>
+        examine(id).catch((error) => {
+          checked.delete(id);
+          throw error;
         })
       );
+      if (failed && failed >= waiting.length / 2) throw new Error("Couldn't load similar channels");
+      publish();
     }
-    await round(seeds.slice(0, FIRST_ROUND.seeds), searches.slice(0, FIRST_ROUND.searches), FIRST_ROUND);
-    if (!quick) await round(seeds.slice(FIRST_ROUND.seeds), searches.slice(FIRST_ROUND.searches), { related: SIMILAR_CHECKED, small: SMALL_CHECKED });
+
+    const rounds = (list, first) => (quick ? [list.slice(0, first)] : [list.slice(0, first), list.slice(first)]);
+
+    async function lookBeside() {
+      for (const [round, some] of rounds(seeds, FIRST_ROUND.seeds).entries()) {
+        const failed = await each(some, async ({ id, channel }) => note(related, await fetchRelated(id), { from: channel.id }));
+        if (failed && failed >= some.length / 2) throw new Error("Couldn't load related videos");
+        await examineBest(related, round ? SIMILAR_CHECKED : FIRST_ROUND.related);
+      }
+    }
+
+    // Without the searches there are fewer small channels, but still something to show.
+    async function lookInSearch() {
+      for (const [round, some] of rounds(searches, FIRST_ROUND.searches).entries()) {
+        await each(some, async ({ query, ...reason }) => stopped || note(small, await searchSmall(query), reason), SEARCHES_AT_ONCE);
+        if (stopped) return;
+        await examineBest(small, round ? SMALL_CHECKED : FIRST_ROUND.small);
+      }
+    }
+
+    try {
+      await Promise.all([lookBeside(), lookInSearch()]);
+    } finally {
+      stopped = true;
+    }
   }
 
   // more: look again from other videos, and add to what's already there.
@@ -847,7 +900,9 @@
     similar.set(groupId, { items: [], ...known, status: "loading" });
     notify();
     try {
-      const stored = known?.at ? known : (await chrome.storage.local.get(similarKey(groupId)))[similarKey(groupId)];
+      const saved = await chrome.storage.local.get([similarKey(groupId), "subs.searchesPaused"]);
+      pausedUntil = saved["subs.searchesPaused"] || 0;
+      const stored = known?.at ? known : saved[similarKey(groupId)];
       // Comparing with your other groups needs their videos. Slightly old ones will do.
       const unread = state.channels.filter(({ id }) => !state.videos[id]).length;
       if (unread > state.channels.length * 0.2) await running;
@@ -881,7 +936,9 @@
         similar.set(groupId, { items: [...items.values()], status: "loading" });
         notify();
       });
-      const result = { at: Date.now(), version: SIMILAR_VERSION, quick, members, items: [...items.values()] };
+      // Without searches, small channels are missing. Those are looked for again tomorrow.
+      const at = searchesPaused() ? Date.now() - SIMILAR_TTL + DAY : Date.now();
+      const result = { at, version: SIMILAR_VERSION, quick, members, items: [...items.values()] };
       similar.set(groupId, { ...result, status: "ready" });
       // On the next visit they're all ranked together.
       const unordered = result.items.map(({ batch, ...item }) => item);
